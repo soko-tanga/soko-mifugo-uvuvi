@@ -41,7 +41,7 @@ footer{text-align:center;padding:20px;color:var(--muted)}a{text-decoration:none}
  <div class="nav"><button onclick="showListings()">NUNUA</button><button onclick="sellForm()">UZA</button><button onclick="orderForm()">ODA MAALUMU</button><button onclick="showOrders()">ANGALIA ODA</button><button class="secondary" onclick="shopMode='public';openShops(currentMarket)">MADUKA</button></div><div id="marketContent"></div>
 </div>
 <div id="shopsPage" class="hidden"><button class="secondary" onclick="goHome()">← Mwanzo</button><h2>Maduka ya Kudumu</h2><div class="nav"><button onclick="shopRegister()">SAJILI DUKA</button><button class="secondary" onclick="shopMode='mine';myShopLogin()">DUKA LANGU</button><button class="secondary" onclick="shopMode='public';openShops('all')">ANGALIA MADUKA</button></div><div id="shopsContent"></div></div>
-<div id="adminPage" class="hidden"><h2>Usimamizi wa Admin</h2><button class="secondary" onclick="goHome()">← Mwanzo</button><div class="nav"><button onclick="adminListings()">Matangazo</button><button onclick="adminReports()">Ripoti</button><button onclick="adminShops()">Maduka</button><button onclick="adminOrders()">Oda</button><button class="danger" onclick="adminLogout()">Toka Admin</button></div><div id="adminContent"></div></div>
+<div id="adminPage" class="hidden"><h2>Usimamizi wa Admin</h2><button class="secondary" onclick="goHome()">← Mwanzo</button><div class="nav"><button onclick="adminListings()">Matangazo</button><button onclick="adminReports()">Ripoti</button><button onclick="adminShops()">Maduka</button><button onclick="adminOrders()">Oda</button><button onclick="adminSettings()">⚙️ Mipangilio</button><button class="danger" onclick="adminLogout()">Toka Admin</button></div><div id="adminContent"></div></div>
 <footer>Jukwaa la wafugaji, wavuvi na wafanyabiashara Tanzania.</footer>
 </main>
 <script>
@@ -53,7 +53,7 @@ const STORAGE_BUCKET='Product - images';
 const DISTRICTS=['Tanga City','Mkinga','Muheza','Pangani','Handeni','Handeni Town','Kilindi','Korogwe','Korogwe Town','Lushoto','Bumbuli'];
 const LIVESTOCK=['Mbuzi','Ng’ombe','Kondoo','Kuku','Wanyama wengine'];
 const FISHERY=['Samaki','Dagaa','Pweza','Ngisi','Kaa','Kamba','Mwani','Mazao mengine'];
-const KEYS={shops:'soko_shops_v1',products:'soko_shopproducts_v1',reports:'soko_reports_v1',photos:'soko_homephotos_v1'};
+const KEYS={shops:'soko_shops_v1',products:'soko_shopproducts_v1',reports:'soko_reports_v1',photos:'soko_homephotos_v1',adminCreds:'soko_admin_creds_v1'};
 let currentMarket='mifugo',adminOn=false,shopPhone='',editingAd=null,editingOrder=null,shopMode='public';
 const $=id=>document.getElementById(id);
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
@@ -137,8 +137,74 @@ async function viewShop(v){hideAll();$('shopsPage').classList.remove('hidden');l
 async function editShop(sid){let s=(await sbRequest(tablePath('maduka','select=*&id=eq.'+encodeURIComponent(sid))))?.[0];if(!s || !(await niMmilikiWaDuka(s))){alert('Ni mmiliki wa duka pekee.');return;}let a=areaParts(shopArea(s));$('shopsContent').innerHTML=`<div class="card"><h3>Hariri Duka Langu</h3><form id="editShopForm"><label>Jina la duka</label><input name="name" required value="${esc(shopName(s))}"><label>Jina la mmiliki</label><input name="ownerName" value="${esc(shopOwner(s))}"><label>Aina ya biashara</label><select name="market"><option value="mifugo" ${shopMarket(s)==='mifugo'?'selected':''}>Mifugo</option><option value="uvuvi" ${shopMarket(s)==='uvuvi'?'selected':''}>Mazao ya Uvuvi</option><option value="all" ${shopMarket(s)==='all'?'selected':''}>Vyote</option></select><label>Simu</label><input name="phone" required value="${esc(shopPhoneNo(s))}"><label>Wilaya</label>${districtSelect(s.wilaya||a.district)}<label>Kata / Eneo</label><input name="area" value="${esc(a.area)}"><label>Picha mpya (acha wazi kama hutaki kubadilisha)</label><input name="photo" type="file" accept="image/*"><button>HIFADHI</button></form></div>`;$('editShopForm').onsubmit=async e=>{e.preventDefault();try{let f=e.target;let fd=new FormData(f);let photo=f.photo.files[0]?await uploadPhoto(f.photo.files[0],'maduka'):shopPhoto(s);let eneo=fd.get('district')+(fd.get('area')?' — '+fd.get('area'):'');let payload={jina_duka:fd.get('name'),jina:fd.get('name'),aina_biashara:fd.get('market'),eneo_duka:eneo,eneo:eneo,simu_duka:fd.get('phone'),simu:fd.get('phone'),jina_mmiliki:fd.get('ownerName')||'',wilaya:fd.get('district'),picha_url:photo||null,picha:photo||null};await sbRequest(tablePath('maduka','id=eq.'+encodeURIComponent(sid)),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});await viewShop(sid);}catch(err){alert('Imeshindikana kuhifadhi duka: '+err.message);}};}
 async function productForm(sid,pid=null){let s=(await sbRequest(tablePath('maduka','select=*&id=eq.'+encodeURIComponent(sid))))?.[0];let p=pid?(await sbRequest(tablePath('bidhaa_maduka','select=*&id=eq.'+encodeURIComponent(pid))))?.[0]:null;if(!s || !(await niMmilikiWaDuka(s))){alert('Ni mmiliki wa duka pekee.');return;}$('shopsContent').innerHTML=`<div class="card"><h3>${p?'Hariri Bidhaa':'Ongeza Bidhaa'}</h3><form id="prodForm"><label>Jina</label><input name="name" required value="${esc(p?.jina_bidhaa||'')}"><label>Bei</label><input name="price" value="${esc(p?.bei||'')}"><label>Kiasi</label><input name="kiasi" value="${esc(p?.kiasi||'')}"><label>Hali</label><select name="status"><option ${p?.hali==='Inapatikana'?'selected':''}>Inapatikana</option><option ${p?.hali==='Imeisha'?'selected':''}>Imeisha</option><option ${p?.hali==='Inasubiri'?'selected':''}>Inasubiri</option></select><label>Maelezo</label><textarea name="description">${esc(p?.maelezo||'')}</textarea><label>Picha</label><input name="photo" type="file" accept="image/*"><button>HIFADHI</button></form></div>`;$('prodForm').onsubmit=async e=>{e.preventDefault();try{let f=e.target;let fd=new FormData(f);let photo=f.photo.files[0]?await uploadPhoto(f.photo.files[0],'bidhaa'):p?.picha||'';let payload={duka_id:Number(sid),jina_bidhaa:fd.get('name'),bei:fd.get('price')||null,kiasi:fd.get('kiasi')||null,hali:fd.get('status'),maelezo:fd.get('description'),picha:photo};if(p){await sbRequest(tablePath('bidhaa_maduka','id=eq.'+encodeURIComponent(pid)),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}else{await sbRequest(tablePath('bidhaa_maduka'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}await viewShop(sid);}catch(err){alert('Imeshindikana kuhifadhi bidhaa: '+err.message);}};}
 async function deleteProduct(pid,sid){if(!confirm('Futa bidhaa hii?'))return;try{await sbRequest(tablePath('bidhaa_maduka','id=eq.'+encodeURIComponent(pid)),{method:'DELETE'});viewShop(sid)}catch(e){alert(e.message)}}
-function adminEnter(){let pw=prompt('Neno la siri la Admin:');if(pw!=='Nzwelele'){alert('Neno la siri si sahihi.');return}let pin=prompt('PIN ya tarakimu 6:');if(pin!=='123456'){alert('PIN si sahihi.');return}adminOn=true;hideAll();$('adminPage').classList.remove('hidden');adminListings()}
+
+// ===== ADMIN - PASSWORD + PICHA ZA MASOKO - MPYA =====
+function getAdminCreds(){try{let c=JSON.parse(localStorage.getItem(KEYS.adminCreds)||'null');if(c && c.pw && c.pin) return c;}catch{} return {pw:'Nzwelele', pin:'123456'};}
+function saveAdminCreds(pw,pin){localStorage.setItem(KEYS.adminCreds, JSON.stringify({pw,pin}));}
+function adminEnter(){let creds=getAdminCreds();let pw=prompt('Neno la siri la Admin:');if(pw!==creds.pw){alert('Neno la siri si sahihi.');return}let pin=prompt('PIN ya tarakimu 6:');if(pin!==creds.pin){alert('PIN si sahihi.');return}adminOn=true;hideAll();$('adminPage').classList.remove('hidden');adminListings()}
 function adminLogout(){adminOn=false;goHome()}
+function adminSettings(){
+ if(!adminOn) return;
+ let photos=get('photos');
+ let curMifugo = photos[0]===undefined?DEFAULT_MARKET_PHOTOS[0]:(photos[0]||'');
+ let curUvuvi = photos[1]===undefined?DEFAULT_MARKET_PHOTOS[1]:(photos[1]||'');
+ $('adminContent').innerHTML=`
+ <h3>⚙️ Mipangilio ya Admin</h3>
+ <div class="card">
+   <h3>1. Badilisha Password na PIN ya Admin</h3>
+   <p class="muted">Password ya sasa inahitajika ili kubadilisha. Baada ya kubadilisha, tumia password mpya kuingia.</p>
+   <form id="adminPassForm">
+     <label>Password ya Sasa</label><input name="oldPw" type="password" required>
+     <label>Password Mpya</label><input name="newPw" type="password" required minlength="4" placeholder="Weka password mpya">
+     <label>Rudia Password Mpya</label><input name="confirmPw" type="password" required>
+     <label>PIN Mpya (tarakimu 6)</label><input name="newPin" type="password" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" placeholder="Mfano: 654321">
+     <div class="actions"><button type="submit">HIFADHI PASSWORD MPYA</button></div>
+   </form>
+ </div>
+ <div class="card">
+   <h3>2. Badilisha Picha za Masoko</h3>
+   <p class="muted">Picha hizi ndizo zinazoonekana mwanzo na ndani ya soko.</p>
+   <label>Soko la Mifugo - Picha ya Sasa</label>
+   ${curMifugo?`<img src="${esc(curMifugo)}" style="width:100%;height:180px;object-fit:cover;border-radius:12px">`:'<p class="muted">Hakuna picha</p>'}
+   <form id="mifugoPhotoForm"><label>Chagua Picha Mpya ya Mifugo</label><input name="photo" type="file" accept="image/*" required><div class="actions"><button type="submit">BADILISHA PICHA YA MIFUGO</button> <button type="button" class="secondary" onclick="resetMarketPhoto(0)">RUDISHA YA ZAMANI</button></div></form>
+   <hr style="border:0;border-top:1px solid #eadde1;margin:18px 0">
+   <label>Soko la Mazao ya Uvuvi - Picha ya Sasa</label>
+   ${curUvuvi?`<img src="${esc(curUvuvi)}" style="width:100%;height:180px;object-fit:cover;border-radius:12px">`:'<p class="muted">Hakuna picha</p>'}
+   <form id="uvuviPhotoForm"><label>Chagua Picha Mpya ya Uvuvi</label><input name="photo" type="file" accept="image/*" required><div class="actions"><button type="submit">BADILISHA PICHA YA UVUVI</button> <button type="button" class="secondary" onclick="resetMarketPhoto(1)">RUDISHA YA ZAMANI</button></div></form>
+ </div>`;
+ $('adminPassForm').onsubmit=e=>{e.preventDefault();let f=e.target;let creds=getAdminCreds();
+   if(f.oldPw.value!==creds.pw){alert('Password ya sasa si sahihi.');return;}
+   if(f.newPw.value!==f.confirmPw.value){alert('Password mpya hazifanani.');return;}
+   if(!/^[0-9]{6}$/.test(f.newPin.value)){alert('PIN lazima iwe tarakimu 6 za namba.');return;}
+   saveAdminCreds(f.newPw.value, f.newPin.value);
+   alert('Hongera! Password na PIN zimebadilishwa. Tumia mpya kuingia wakati ujao.');
+   f.reset();
+ };
+ $('mifugoPhotoForm').onsubmit=e=>handleMarketPhoto(e,0);
+ $('uvuviPhotoForm').onsubmit=e=>handleMarketPhoto(e,1);
+}
+async function handleMarketPhoto(e,index){
+ e.preventDefault();
+ let f=e.target; let file=f.photo.files[0]; if(!file) return;
+ let btn=f.querySelector('button[type=submit]'); btn.disabled=true; btn.textContent='INAPAKIA...';
+ try{
+   let url=await uploadPhoto(file,'masoko');
+   let photos=get('photos');
+   // hakikisha array ina nafasi 2
+   while(photos.length<2) photos.push('');
+   photos[index]=url;
+   set('photos',photos);
+   renderMarketPhotos();
+   alert(index===0?'Picha ya Soko la Mifugo imebadilishwa!':'Picha ya Soko la Uvuvi imebadilishwa!');
+   adminSettings();
+ }catch(err){alert('Imeshindikana kubadilisha picha: '+err.message);}finally{btn.disabled=false; btn.textContent='BADILISHA PICHA';}
+}
+function resetMarketPhoto(index){
+ if(!confirm('Rudisha picha ya zamani?')) return;
+ let photos=get('photos'); while(photos.length<2) photos.push('');
+ photos[index]=DEFAULT_MARKET_PHOTOS[index];
+ set('photos',photos); renderMarketPhotos(); adminSettings();
+}
 async function adminListings(){if(!adminOn)return;$('adminContent').innerHTML='<h3>Matangazo yote</h3><div class="empty">Inapakia...</div>';try{let ads=await fetchAds();$('adminContent').innerHTML='<h3>Matangazo yote</h3>';for(let a of ads)$('adminContent').insertAdjacentHTML('beforeend',adCard(a)+`<button class="danger small" onclick="adminDeleteAd('${a.id}')">FUTA TANGAZO (Admin)</button>`)}catch(e){$('adminContent').innerHTML=esc(e.message)}}
 async function adminDeleteAd(v){if(!confirm('Futa tangazo?'))return;await sbRequest(tablePath('matangazo','id=eq.'+encodeURIComponent(v)),{method:'DELETE'});adminListings()}
 function adminReports(){if(!adminOn)return;let rs=get('reports');$('adminContent').innerHTML='<h3>Ripoti za matangazo</h3>'+(!rs.length?'<div class="empty">Hakuna ripoti.</div>':rs.map(r=>`<div class="card"><b>${esc(r.type||'tangazo')} - ${esc(r.name||'')}</b><p>${esc(r.reason||'')}</p><small>ID: ${esc(r.id||'')} | ${esc(r.at||'')}</small></div>`).join(''))}
